@@ -1,0 +1,89 @@
+/**
+ * Zod-validated environment configuration for the CPN backend microservice.
+ *
+ * @author Arquitectura Software FVL
+ * @version 1.0.0
+ */
+
+import { z } from 'zod';
+
+const envSchema = z.object({
+  PORT: z.coerce.number().int().min(1).max(65535).default(3002),
+  AMBIENTE: z.enum(['dev', 'qa', 'prd']).default('dev'),
+  API_VERSION: z.coerce.number().int().min(1).default(1),
+  CORS_ALLOWED_ORIGINS: z.string().default(''),
+  TRUSTED_PROXY_CIDRS: z.string().default('loopback'),
+  JWT_SECRET: z.string().min(16).default('fictional-local-dev-jwt-secret-key-32c'),
+  JWT_ISSUER: z.string().min(1).default('fvl-login'),
+  DEV_STATIC_API_KEY: z.string().default(''),
+  PGP_ACTIVE_KID: z.string().min(1).default('fvl-cpn-2026-k1'),
+  PGP_PUBLIC_KEY_PATH: z.string().default(''),
+  PGP_PRIVATE_KEY_PATH: z.string().default(''),
+  PGP_PRIVATE_KEY_PASSPHRASE: z.string().default(''),
+  DB_SERVER: z.string().default('localhost'),
+  DB_PORT: z.coerce.number().int().default(1433),
+  DB_NAME: z.string().default('BD_CONTROL_PRENATAL'),
+  DB_USER: z.string().default('usr_cpn_api'),
+  DB_PASSWORD: z.string().default(''),
+  DB_ENCRYPT: z
+    .string()
+    .default('true')
+    .transform((v) => v.toLowerCase() !== 'false'),
+  DB_TRUST_SERVER_CERTIFICATE: z
+    .string()
+    .default('false')
+    .transform((v) => v.toLowerCase() === 'true'),
+});
+
+export type AppConfig = {
+  readonly port: number;
+  readonly ambiente: 'dev' | 'qa' | 'prd';
+  readonly apiVersion: number;
+  readonly corsAllowedOrigins: readonly string[];
+  readonly trustedProxyCidrs: string;
+  readonly jwtSecret: string;
+  readonly jwtIssuer: string;
+  readonly devStaticApiKey: string;
+  readonly pgpActiveKid: string;
+  readonly pgpPublicKeyPath: string;
+  readonly pgpPrivateKeyPath: string;
+  readonly pgpPrivateKeyPassphrase: string;
+  readonly db: {
+    readonly server: string;
+    readonly port: number;
+    readonly database: string;
+    readonly user: string;
+    readonly password: string;
+    readonly encrypt: boolean;
+    readonly trustServerCertificate: boolean;
+  };
+};
+
+export const loadConfig = (rawEnv: NodeJS.ProcessEnv = process.env): AppConfig => {
+  const parsed = envSchema.parse(rawEnv);
+  return {
+    port: parsed.PORT,
+    ambiente: parsed.AMBIENTE,
+    apiVersion: parsed.API_VERSION,
+    corsAllowedOrigins: parsed.CORS_ALLOWED_ORIGINS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean),
+    trustedProxyCidrs: parsed.TRUSTED_PROXY_CIDRS,
+    jwtSecret: parsed.JWT_SECRET,
+    jwtIssuer: parsed.JWT_ISSUER,
+    devStaticApiKey: parsed.DEV_STATIC_API_KEY,
+    pgpActiveKid: parsed.PGP_ACTIVE_KID,
+    pgpPublicKeyPath: parsed.PGP_PUBLIC_KEY_PATH,
+    pgpPrivateKeyPath: parsed.PGP_PRIVATE_KEY_PATH,
+    pgpPrivateKeyPassphrase: parsed.PGP_PRIVATE_KEY_PASSPHRASE,
+    db: {
+      server: parsed.DB_SERVER,
+      port: parsed.DB_PORT,
+      database: parsed.DB_NAME,
+      user: parsed.DB_USER,
+      password: parsed.DB_PASSWORD,
+      encrypt: parsed.DB_ENCRYPT,
+      trustServerCertificate: parsed.DB_TRUST_SERVER_CERTIFICATE,
+    },
+  };
+};

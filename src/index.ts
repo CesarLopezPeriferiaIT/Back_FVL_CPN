@@ -1,0 +1,100 @@
+/**
+ * Process entrypoint booting Back_FVL_CPN from validated environment variables,
+ * automatically connecting to SQL Server 2022 when DB_PASSWORD is provided or
+ * using in-memory repositories for local development without a database.
+ *
+ * @author Arquitectura Software FVL
+ * @version 1.1.0
+ */
+
+import 'dotenv/config';
+import { readFileSync } from 'node:fs';
+
+import { createApp } from './app.js';
+import { createCryptoKeysService } from './application/crypto-keys-service.js';
+import { createGovernanceService } from './application/governance-service.js';
+import { createRulesService } from './application/rules-service.js';
+import { createSyncService } from './application/sync-service.js';
+import { loadConfig } from './config/env.js';
+import { createJwtTokenVerifier } from './infrastructure/auth/jwt-token-verifier.js';
+import { createMssqlApiKeyVerifier } from './infrastructure/auth/mssql-api-key-verifier.js';
+import {
+  createOpenPgpPayloadCrypto,
+  type ServerKeyMaterial,
+} from './infrastructure/crypto/openpgp-payload-crypto.js';
+import { createMssqlPool } from './infrastructure/db/mssql-pool.js';
+import { createMssqlGovernanceRepository } from './infrastructure/governance/mssql-governance-repository.js';
+import { createFileRulesCatalogRepository } from './infrastructure/rules/file-rules-catalog-repository.js';
+import { createMemorySyncRepository } from './infrastructure/sync/memory-sync-repository.js';
+import { createMssqlSyncRepository } from './infrastructure/sync/mssql-sync-repository.js';
+import { createLogger } from './shared/logger.js';
+
+const bootstrap = async (): Promise<void> => {
+  const config = loadConfig();
+  const logger = createLogger();
+
+  const keys: ServerKeyMaterial[] = [];
+  if (config.pgpPublicKeyPath) {
+    keys.push({
+      kid: config.pgpActiveKid,
+      status: 'ACTIVE',
+      publicKeyArmored: readFileSync(config.pgpPublicKeyPath, 'utf8'),
+      ...(config.pgpPrivateKeyPath
+        ? { privateKeyArmored: readFileSync(config.pgpPrivateKeyPath, 'utf8') }
+        : {}),
+      ...(config.pgpPrivateKeyPassphrase ? { passphrase: config.pgpPrivateKeyPassphrase } : {}),
+      expiresAt: '2027-12-31T23:59:59.000Z',
+    });
+  }
+
+  const useSqlServer = Boolean(config.db.password);
+  const pool = useSqlServer ? await createMssqlPool(config.db) : null;
+
+  const payloadCrypto = createOpenPgpPayloadCrypto(keys);
+  const rulesRepo = createFileRulesCatalogRepository();
+  const syncService = createSyncService({
+    repository: pool ? createMssqlSyncRepository(pool) : createMemorySyncRepository(),
+    nowIso: () => new Date().toISOString(),
+  });
+  const governanceService = createGovernanceService({
+    nowIso: () => new Date().toISOString(),
+    ...(pool ? { repository: createMssqlGovernanceRepository(pool) } : {}),
+  });
+
+  const app = createApp({
+    config,
+    logger,
+    apiKeyVerifier: pool
+      ? createMssqlApiKeyVerifier(pool)
+      : {
+          verifyApiKey: async (rawKey) =>
+            Boolean(config.devStaticApiKey) && rawKey === config.devStaticApiKey,
+        },
+    tokenVerifier: createJwtTokenVerifier({
+      secret: config.jwtSecret,
+      issuer: config.jwtIssuer,
+    }),
+    payloadCrypto,
+    cryptoKeysService: createCryptoKeysService({ payloadCrypto }),
+    rulesService: createRulesService({ repository: rulesRepo }),
+    syncService,
+    governanceService,
+  });
+
+  app.listen(config.port, '0.0.0.0', () => {
+    logger.info('Back_FVL_CPN listening', {
+      host: '0.0.0.0',
+      port: config.port,
+      ambiente: config.ambiente,
+      apiVersion: config.apiVersion,
+      persistence: pool ? 'mssql' : 'memory',
+    });
+  });
+};
+
+void bootstrap().catch((error: unknown) => {
+  process.stderr.write(
+    `${JSON.stringify({ level: 'error', message: 'Fatal startup error', error: error instanceof Error ? error.message : String(error) })}\n`,
+  );
+  process.exit(1);
+});

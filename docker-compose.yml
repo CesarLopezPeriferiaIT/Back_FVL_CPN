@@ -1,0 +1,16 @@
+services:
+  cpn-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fvl-cpn-api
+    restart: unless-stopped
+    env_file:
+      - .env
+    ports:
+      - "${PORT:-3002}:3002"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
