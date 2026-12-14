@@ -114,7 +114,7 @@ describe('SQL Server 2022 (mssql) repositories', () => {
     expect(op?.receipt.resultingRowVersionHex).toBe('0x000000000001A4F1');
     expect(await repo.findOperation('missing')).toBeNull();
 
-    expect(await repo.getEntityState('VISITA', 'v-1')).toBeNull();
+    expect(await repo.getEntityState('GESTACION', 'g-1')).toBeNull();
     const state = await repo.getEntityState('PACIENTE', 'pat-sql-1');
     expect(state?.rowVersionHex).toBe('0x000000000001A4F1');
 
