@@ -3,7 +3,7 @@
  * Supertest, and property-based testing (and local dev without SQL Server).
  *
  * @author Arquitectura Software FVL
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import type {
@@ -13,6 +13,12 @@ import type {
   SyncItemReceipt,
   SyncRepositoryPort,
 } from '../../domain/sync-types.js';
+
+/** Entities that only exist once an EVENTO_CLINICO created them; value is the rejection code. */
+const MANAGED_BY_EVENT: Partial<Record<SyncEntityType, string>> = {
+  ALERTA_GESTION: 'ALERTA_INEXISTENTE',
+  SIVIGILA: 'SIVIGILA_INEXISTENTE',
+};
 
 export const createMemorySyncRepository = (): SyncRepositoryPort & {
   readonly getAuditLog: () => readonly { readonly action: string; readonly entityId: string; readonly userId: string }[];
@@ -38,15 +44,52 @@ export const createMemorySyncRepository = (): SyncRepositoryPort & {
       entities.get(entityKey(entityType, entityId)) ?? null,
 
     applyOperationAtomic: async ({ operation, module, userId, serverReceivedAtIso }) => {
+      // Igual que SQL Server: solo se gestiona lo que un evento ya creó en el servidor.
+      const managed = MANAGED_BY_EVENT[operation.entityType];
+      if (managed && !entities.has(entityKey(operation.entityType, operation.entityId))) {
+        return {
+          operationId: operation.operationId,
+          entityId: operation.entityId,
+          status: 'RECHAZADA_VALIDACION',
+          resultingRowVersionHex: null,
+          serverReceivedAtIso,
+          errorCode: managed,
+        };
+      }
+
       const rv = nextRowVersionHex();
+      const previous = entities.get(entityKey(operation.entityType, operation.entityId));
       entities.set(entityKey(operation.entityType, operation.entityId), {
         entityType: operation.entityType,
         entityId: operation.entityId,
         rowVersionHex: rv,
         updatedAtIso: serverReceivedAtIso,
         module,
-        payload: operation.payload,
+        payload: { ...(previous?.payload ?? {}), ...operation.payload },
       });
+
+      if (operation.entityType === 'EVENTO_CLINICO') {
+        // El evento trae las alertas y obligaciones SIVIGILA que generó en el teléfono.
+        for (const [type, key] of [
+          ['ALERTA_GESTION', 'alertas'],
+          ['SIVIGILA', 'notificaciones'],
+        ] as const) {
+          const items = operation.payload[key];
+          for (const item of Array.isArray(items) ? items : []) {
+            const id = typeof item === 'object' && item !== null ? (item as { id?: unknown }).id : null;
+            if (typeof id === 'string' && !entities.has(entityKey(type, id))) {
+              entities.set(entityKey(type, id), {
+                entityType: type,
+                entityId: id,
+                rowVersionHex: nextRowVersionHex(),
+                updatedAtIso: serverReceivedAtIso,
+                module,
+                payload: item as Readonly<Record<string, unknown>>,
+              });
+            }
+          }
+        }
+      }
 
       const receipt: SyncItemReceipt = {
         operationId: operation.operationId,
