@@ -85,6 +85,8 @@ export type SyncRepositoryPort = {
   readonly recordConflictOperation: (input: {
     readonly operation: SyncOperationInput;
     readonly serverSnapshot: Readonly<Record<string, unknown>>;
+    /** Authenticated principal that sent the operation (FK dbo.usuario). */
+    readonly userId: string;
     readonly serverReceivedAtIso: string;
   }) => Promise<SyncItemReceipt>;
   readonly listChangesSince: (input: {

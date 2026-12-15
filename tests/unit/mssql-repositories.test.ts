@@ -64,7 +64,7 @@ describe('SQL Server 2022 (mssql) repositories', () => {
   it('covers findOperation, getEntityState, recordConflictOperation, and listChangesSince in MssqlSyncRepository', async () => {
     const huellaHex = 'a'.repeat(64);
     const rvHex = '000000000001a4f1';
-    const { pool, executedSql } = createMockPool([
+    const { pool, executedSql, boundInputs } = createMockPool([
       {
         recordset: [
           {
@@ -129,9 +129,13 @@ describe('SQL Server 2022 (mssql) repositories', () => {
         payload: {},
       },
       serverSnapshot: { municipioCodigo: '76001' },
+      userId: 'usr-autenticado',
       serverReceivedAtIso: '2026-12-07T16:00:00.000Z',
     });
     expect(conflict.status).toBe('CONFLICTO');
+    // El conflicto queda a nombre del usuario autenticado (FK dbo.usuario), no de un id fijo.
+    const conflictIndex = executedSql.findIndex((s) => s.includes("'CONFLICTO'"));
+    expect(boundInputs[conflictIndex]?.usuarioId).toBe('usr-autenticado');
     expect(executedSql.some((s) => s.includes("'CONFLICTO'"))).toBe(true);
 
     const delta = await repo.listChangesSince({
@@ -290,5 +294,83 @@ describe('SQL Server 2022 (mssql) repositories', () => {
       updatedAtIso: '2026-12-07T16:00:00.000Z',
     });
     expect(updatedSiv?.status).toBe('NOTIFICADA');
+  });
+});
+
+describe('MssqlSyncRepository · entity state and pull edge cases', () => {
+  const rv = Buffer.from('000000000000ABCD', 'hex');
+
+  it('reads visit and alert versions, and returns null for missing or unsupported entities', async () => {
+    const { pool, executedSql } = createMockPool([
+      { recordset: [{ id: 'vis-1', version_fila: rv }] },
+      { recordset: [{ id: 'ale-1', version_fila: null }] },
+      { recordset: [] },
+      { recordset: [] },
+    ]);
+    const repo = createMssqlSyncRepository(pool);
+    expect(await repo.getEntityState('VISITA', 'vis-1')).toMatchObject({
+      rowVersionHex: '0x000000000000ABCD',
+      module: 'INGRESO_RIESGO',
+    });
+    expect(await repo.getEntityState('ALERTA_GESTION', 'ale-1')).toMatchObject({
+      rowVersionHex: '0x0000000000000000',
+      module: 'BIENESTAR_PARTO_CIERRE',
+    });
+    expect(await repo.getEntityState('VISITA', 'vis-x')).toBeNull();
+    expect(await repo.getEntityState('PACIENTE', 'pat-x')).toBeNull();
+    expect(await repo.getEntityState('DESENLACE', 'out-1')).toBeNull();
+    expect(executedSql[0]).toContain('dbo.mat_visita');
+    expect(executedSql[1]).toContain('dbo.mat_alerta');
+    expect(executedSql).toHaveLength(4);
+  });
+
+  it('maps a patient without birth date and pages pulled changes', async () => {
+    const at = new Date('2026-12-15T10:00:00.000Z');
+    const { pool, boundInputs } = createMockPool([
+      { recordset: [{ id: 'pat-1', nacimiento_fecha: null, municipio_codigo: null, creado_en: at, version_fila: rv }] },
+      {
+        recordset: [
+          { tipo_objeto: 'PACIENTE', objeto_id: 'a', version_resultado: rv, recibido_en: at },
+          { tipo_objeto: 'VISITA', objeto_id: 'b', version_resultado: null, recibido_en: at },
+          { tipo_objeto: 'VISITA', objeto_id: 'c', version_resultado: rv, recibido_en: at },
+        ],
+      },
+      { recordset: [] },
+    ]);
+    const repo = createMssqlSyncRepository(pool);
+    expect((await repo.getEntityState('PACIENTE', 'pat-1'))?.payload).toEqual({
+      nacimientoFecha: null,
+      municipioCodigo: null,
+    });
+
+    const page = await repo.listChangesSince({ afterTimestampIso: null, afterEntityId: null, limit: 2 });
+    expect(page.hasMore).toBe(true);
+    expect(page.items.map((i) => [i.entityId, i.module, i.rowVersionHex])).toEqual([
+      ['a', 'PACIENTE_EPISODIO', '0x000000000000ABCD'],
+      ['b', 'INGRESO_RIESGO', '0x0000000000000000'],
+    ]);
+    expect(boundInputs[1]?.afterTs).toBeNull();
+
+    const next = await repo.listChangesSince({ afterTimestampIso: at.toISOString(), afterEntityId: 'b', limit: 2 });
+    expect(next).toEqual({ items: [], hasMore: false });
+    expect(boundInputs[2]?.afterTs).toEqual(at);
+  });
+
+  it('refuses explicit conflict resolution for entities other than patient', async () => {
+    const { pool, executedSql } = createMockPool([]);
+    const repo = createMssqlSyncRepository(pool);
+    expect(
+      await repo.resolveEntityConflictAtomic({
+        operationId: 'op-1',
+        entityType: 'VISITA',
+        entityId: 'vis-1',
+        expectedRowVersionHex: '0x01',
+        resolvedPayload: {},
+        module: 'INGRESO_RIESGO',
+        userId: 'usr-1',
+        resolvedAtIso: '2026-12-15T10:00:00.000Z',
+      }),
+    ).toEqual({ ok: false, currentSnapshot: null });
+    expect(executedSql).toHaveLength(0);
   });
 });
