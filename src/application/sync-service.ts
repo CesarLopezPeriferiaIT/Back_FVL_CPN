@@ -133,6 +133,7 @@ export const createSyncService = (deps: {
               ...current.payload,
               rowVersionHex: current.rowVersionHex,
             },
+            userId: input.principal.userId,
             serverReceivedAtIso: now,
           });
           receipts.push(conflictReceipt);

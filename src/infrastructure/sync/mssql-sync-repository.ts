@@ -198,14 +198,14 @@ export const createMssqlSyncRepository = (pool: sql.ConnectionPool): SyncReposit
     }
   },
 
-  recordConflictOperation: async ({ operation, serverSnapshot, serverReceivedAtIso }) => {
+  recordConflictOperation: async ({ operation, serverSnapshot, userId, serverReceivedAtIso }) => {
     const huellaBuf = hexToBuffer(operation.payloadSha256Hex);
     const baseRvBuf = operation.baseRowVersionHex ? hexToBuffer(operation.baseRowVersionHex) : null;
     await pool
       .request()
       .input('id', sql.UniqueIdentifier, operation.operationId)
       .input('instalacionId', sql.UniqueIdentifier, DEFAULT_INSTALLATION_ID)
-      .input('usuarioId', sql.UniqueIdentifier, DEFAULT_INSTALLATION_ID)
+      .input('usuarioId', sql.UniqueIdentifier, userId)
       .input('visitaId', sql.UniqueIdentifier, operation.visitId ?? null)
       .input('objetoId', sql.UniqueIdentifier, operation.entityId)
       .input('tipoObjeto', sql.VarChar(40), operation.entityType)

@@ -83,10 +83,10 @@ beforeAll(async () => {
   });
 
   await new Promise<void>((resolve) => {
-    server = app.listen(0, '192.168.1.6', () => resolve());
+    server = app.listen(0, '127.0.0.1', () => resolve());
   });
   const addr = server.address() as AddressInfo;
-  baseUrl = `http://192.168.1.6:${addr.port}`;
+  baseUrl = `http://127.0.0.1:${addr.port}`;
   apiPrefix = `${baseUrl}/backend/dev/v1`;
 
   mdJwt = jwt.sign({ sub: 'usr-e2e-md', roleCode: 1 }, JWT_SECRET, {
