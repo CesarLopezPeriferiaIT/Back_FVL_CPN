@@ -79,6 +79,15 @@ export type AuthenticatedPrincipal = {
   readonly installationId?: string;
 };
 
+/**
+ * Resolves the role of a user when the access token does not carry it
+ * (Back_FVL_Login tokens only carry sub, email, sid and purpose).
+ * Returns null when the user does not exist or is not active.
+ */
+export type UserRoleResolverPort = {
+  readonly resolveRoleCode: (userId: string) => Promise<number | null>;
+};
+
 export type TokenVerifierPort = {
   readonly verifyAccessToken: (token: string) => Promise<AuthenticatedPrincipal>;
 };

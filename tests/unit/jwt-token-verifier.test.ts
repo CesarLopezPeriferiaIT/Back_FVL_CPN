@@ -4,11 +4,11 @@
  * purpose 'access'.
  *
  * @author Arquitectura Software FVL
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import jwt from 'jsonwebtoken';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createJwtTokenVerifier } from '../../src/infrastructure/auth/jwt-token-verifier.js';
 
@@ -49,5 +49,58 @@ describe('JWT verifier vs Back_FVL_Login tokens', () => {
     for (const token of bad) {
       await expect(verifier.verifyAccessToken(token)).rejects.toMatchObject({ statusCode: 401 });
     }
+  });
+
+  describe('role resolved from dbo.usuario when the token has none', () => {
+    const withResolver = (resolveRoleCode: (userId: string) => Promise<number | null>) =>
+      createJwtTokenVerifier({
+        secret: SECRET,
+        issuer: 'fvl-login',
+        audience: 'fvl-clients',
+        roleResolver: { resolveRoleCode },
+      });
+
+    it('accepts the current Login token shape using the stored role', async () => {
+      const resolve = vi.fn(async () => 2);
+      await expect(withResolver(resolve).verifyAccessToken(loginToken())).resolves.toEqual({
+        userId: 'usr-1',
+        roleCode: 2,
+      });
+      expect(resolve).toHaveBeenCalledWith('usr-1');
+    });
+
+    it('prefers the role in the token and does not query', async () => {
+      const resolve = vi.fn(async () => 2);
+      await expect(
+        withResolver(resolve).verifyAccessToken(loginToken({ codigoRol: 5, installationId: 'ins-1' })),
+      ).resolves.toEqual({ userId: 'usr-1', roleCode: 5, installationId: 'ins-1' });
+      expect(resolve).not.toHaveBeenCalled();
+    });
+
+    it('rejects with 401 when the user is missing or not active', async () => {
+      await expect(
+        withResolver(async () => null).verifyAccessToken(loginToken()),
+      ).rejects.toMatchObject({ statusCode: 401 });
+    });
+
+    it('answers 503 when the database lookup fails', async () => {
+      await expect(
+        withResolver(async () => {
+          throw new Error('ECONNRESET');
+        }).verifyAccessToken(loginToken()),
+      ).rejects.toMatchObject({ statusCode: 503 });
+    });
+
+    it('rejects a token without subject before querying', async () => {
+      const resolve = vi.fn(async () => 2);
+      const token = jwt.sign({ purpose: 'access' }, SECRET, {
+        issuer: 'fvl-login',
+        audience: 'fvl-clients',
+      });
+      await expect(withResolver(resolve).verifyAccessToken(token)).rejects.toMatchObject({
+        statusCode: 401,
+      });
+      expect(resolve).not.toHaveBeenCalled();
+    });
   });
 });

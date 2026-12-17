@@ -154,6 +154,8 @@ export const createDecryptPgpEnvelope = (
 export const createErrorHandler = (logger: Logger) => {
   return (err: unknown, _req: Request, res: Response, _next: NextFunction): void => {
     if (isDomainError(err)) {
+      // El log de peticiones lo muestra junto al código HTTP.
+      res.locals.errorCode = err.errorCode;
       responderError(res, err.statusCode, err.errorCode, err.message, err.details);
       return;
     }

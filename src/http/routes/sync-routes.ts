@@ -71,6 +71,18 @@ const resolveConflictSchema = z.object({
   resolvedPayload: z.record(z.string(), z.unknown()),
 });
 
+/** Conteo por estado y código de error de un lote, sin datos clínicos, para el log de peticiones. */
+const summarizeReceipts = (
+  receipts: readonly { readonly status: string; readonly errorCode?: string }[],
+): Readonly<Record<string, number>> => {
+  const summary: Record<string, number> = {};
+  for (const receipt of receipts) {
+    const key = receipt.errorCode ? `${receipt.status}:${receipt.errorCode}` : receipt.status;
+    summary[key] = (summary[key] ?? 0) + 1;
+  }
+  return summary;
+};
+
 export const createSyncRoutes = (deps: {
   readonly apiKeyVerifier: ApiKeyVerifierPort;
   readonly tokenVerifier: TokenVerifierPort;
@@ -101,6 +113,7 @@ export const createSyncRoutes = (deps: {
         operations: parsed.data.operations,
         principal: req.principal,
       });
+      res.locals.syncSummary = summarizeReceipts(result.receipts);
       responderOk(res, 'Sync batch processed', result);
     },
   );

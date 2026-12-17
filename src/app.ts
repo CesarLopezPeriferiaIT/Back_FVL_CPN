@@ -3,7 +3,7 @@
  * dependencies, security headers, health probe, and centralized error handling.
  *
  * @author Arquitectura Software FVL
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import express, { type Express } from 'express';
@@ -24,6 +24,7 @@ import {
   createErrorHandler,
   createSecurityMiddlewares,
 } from './http/middlewares/security.js';
+import { createRequestLogger } from './http/middlewares/request-logger.js';
 import { createApiRoutes } from './http/routes/index.js';
 import type { Logger } from './shared/logger.js';
 
@@ -47,6 +48,7 @@ export const createApp = (deps: AppDeps): Express => {
   for (const middleware of createSecurityMiddlewares(deps.config.corsAllowedOrigins)) {
     app.use(middleware);
   }
+  app.use(createRequestLogger(deps.logger));
   app.use(express.json({ limit: '2mb' }));
   app.use(createOpenApiDocsRouter(deps.config));
 
