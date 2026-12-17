@@ -18,7 +18,7 @@ import { createRulesService } from '../../src/application/rules-service.js';
 import { loadConfig } from '../../src/config/env.js';
 import { createJwtTokenVerifier } from '../../src/infrastructure/auth/jwt-token-verifier.js';
 import { createOpenPgpPayloadCrypto } from '../../src/infrastructure/crypto/openpgp-payload-crypto.js';
-import { createFileRulesCatalogRepository } from '../../src/infrastructure/rules/file-rules-catalog-repository.js';
+import { createFixtureRulesRepository } from '../support/rules-fixture.js';
 import { createLogger } from '../../src/shared/logger.js';
 
 const TEST_API_KEY = 'fictional-test-api-key-001';
@@ -58,7 +58,7 @@ beforeAll(async () => {
     tokenVerifier: createJwtTokenVerifier({ secret: TEST_JWT_SECRET, issuer: 'fvl-login' }),
     payloadCrypto,
     cryptoKeysService: createCryptoKeysService({ payloadCrypto }),
-    rulesService: createRulesService({ repository: createFileRulesCatalogRepository() }),
+    rulesService: createRulesService({ repository: createFixtureRulesRepository() }),
   });
 
   validJwt = jwt.sign({ sub: 'usr-md-1', roleCode: 1 }, TEST_JWT_SECRET, {
@@ -119,7 +119,32 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
     expect(bundleRes.status).toBe(200);
     expect(bundleRes.body.data.meta.sha256Hex).toBe(sha256Hex);
     expect(bundleRes.body.data.municipiosEndemia.length).toBeGreaterThan(0);
-    expect(JSON.parse(bundleRes.body.data.manifiestoJson).reglas.length).toBeGreaterThan(100);
+    expect(JSON.parse(bundleRes.body.data.manifiestoJson).version).toBe('CPN-base-1.2.0');
+    expect(metaRes.body.data.ruleSetId).toMatch(/^cpn-reglas-[a-f0-9]{16}$/);
+  });
+
+  it('serves /cpn/rule-sets/current and the package by ruleSetId over HTTP', async () => {
+    const current = await request(app)
+      .get('/backend/dev/v1/cpn/rule-sets/current?siteId=*')
+      .set('x-api-key', TEST_API_KEY)
+      .set('authorization', `Bearer ${validJwt}`);
+    expect(current.status).toBe(200);
+    expect(current.body).toMatchObject({ error: null, code: 0 });
+    const { ruleSetId } = current.body.data;
+
+    const pkg = await request(app)
+      .get(`/backend/dev/v1/cpn/rule-sets/${ruleSetId}?siteId=*`)
+      .set('x-api-key', TEST_API_KEY)
+      .set('authorization', `Bearer ${validJwt}`);
+    expect(pkg.status).toBe(200);
+    expect(pkg.body.data.digest).toMatch(/^sha-256:[0-9a-f]{64}$/);
+    expect(pkg.body.data.payload.version).toBe('CPN-base-1.2.0');
+
+    const noSite = await request(app)
+      .get('/backend/dev/v1/cpn/rule-sets/current')
+      .set('x-api-key', TEST_API_KEY)
+      .set('authorization', `Bearer ${validJwt}`);
+    expect(noSite.status).toBe(400);
   });
 
   it('rejects requests to /rules without valid Bearer JWT', async () => {

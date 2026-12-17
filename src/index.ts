@@ -4,7 +4,7 @@
  * using in-memory repositories for local development without a database.
  *
  * @author Arquitectura Software FVL
- * @version 1.2.0
+ * @version 1.3.0
  */
 
 import 'dotenv/config';
@@ -23,7 +23,10 @@ import { createMssqlUserRoleResolver } from './infrastructure/auth/mssql-user-ro
 import { createOpenPgpPayloadCrypto } from './infrastructure/crypto/openpgp-payload-crypto.js';
 import { createMssqlPool } from './infrastructure/db/mssql-pool.js';
 import { createMssqlGovernanceRepository } from './infrastructure/governance/mssql-governance-repository.js';
-import { createFileRulesCatalogRepository } from './infrastructure/rules/file-rules-catalog-repository.js';
+import {
+  createMssqlRulesTextSource,
+  createRulesCatalogRepository,
+} from './infrastructure/rules/mssql-rules-catalog-repository.js';
 import { createMemorySyncRepository } from './infrastructure/sync/memory-sync-repository.js';
 import { createMssqlSyncRepository } from './infrastructure/sync/mssql-sync-repository.js';
 import { createLogger } from './shared/logger.js';
@@ -41,7 +44,22 @@ const bootstrap = async (): Promise<void> => {
   const pool = useSqlServer ? await createMssqlPool(config.db) : null;
 
   const payloadCrypto = createOpenPgpPayloadCrypto(keys);
-  const rulesRepo = createFileRulesCatalogRepository();
+  // Motor de reglas: la base es la única fuente. Usuario de solo lectura si está configurado.
+  const rulesPool =
+    pool && config.rulesDb ? await createMssqlPool({ ...config.db, ...config.rulesDb }) : pool;
+  if (!rulesPool) {
+    logger.warn(
+      'Sin base de datos: /rules respondera "motor no disponible" y la app usara su version local.',
+    );
+  } else if (!config.rulesDb) {
+    logger.warn(
+      'CPN_RULES_SQL_USER no configurado: el motor de reglas se lee con el usuario general.',
+    );
+  }
+  const rulesRepo = createRulesCatalogRepository({
+    readText: rulesPool ? createMssqlRulesTextSource(rulesPool) : async () => null,
+    onUnavailable: (reason) => logger.warn('Motor de reglas CPN no disponible', { reason }),
+  });
   const syncService = createSyncService({
     repository: pool ? createMssqlSyncRepository(pool) : createMemorySyncRepository(),
     nowIso: () => new Date().toISOString(),

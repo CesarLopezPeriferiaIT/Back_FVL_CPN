@@ -39,6 +39,10 @@ export type RemoteActiveRulesMeta = {
   readonly publishedAt: string;
   readonly sha256Hex: string;
   readonly allowsEmergencyMode: boolean;
+  /** Identificador por huella del JSON canónico (cpn-reglas-…), lineamientos §Identificador por huella. */
+  readonly ruleSetId?: string;
+  /** Versión del motor: CPN-base-x.y.z. */
+  readonly packageVersion?: string;
   readonly parametroVersion: {
     readonly id: string;
     readonly version: string;
@@ -65,8 +69,36 @@ export type RemoteRulesBundlePayload = {
   }[];
 };
 
+/** Referencia corta de GET /cpn/rule-sets/current (lineamientos, Endpoints). */
+export type RuleSetReference = {
+  readonly ruleSetId: string;
+  readonly version: string;
+  readonly siteId: string;
+  readonly validFrom: string;
+  readonly validUntil: string;
+  readonly evaluatorCompatibility: {
+    readonly evaluator: string;
+    readonly minVersion: string;
+    readonly maxVersion: string;
+  };
+};
+
+/** Paquete completo de GET /cpn/rule-sets/{ruleSetId}: referencia + digest + payload. */
+export type RuleSetPackage = RuleSetReference & {
+  readonly publishedAt: string;
+  readonly minimumAppVersion: string;
+  readonly digest: string;
+  readonly payload: Readonly<Record<string, unknown>>;
+};
+
 export type RulesCatalogRepositoryPort = {
-  readonly getActiveVersionMeta: (app: 'CPN') => Promise<RemoteActiveRulesMeta>;
+  /** null: el motor no está disponible (sin fila o fila inválida). */
+  readonly getCurrentRuleSet: () => Promise<{
+    readonly reference: RuleSetReference;
+    readonly rulePackage: RuleSetPackage;
+  } | null>;
+  /** null: el motor no está disponible (sin fila o fila inválida). */
+  readonly getActiveVersionMeta: (app: 'CPN') => Promise<RemoteActiveRulesMeta | null>;
   readonly getBundleByVersion: (
     app: 'CPN',
     version: string,

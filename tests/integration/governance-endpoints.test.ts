@@ -19,7 +19,7 @@ import { createRulesService } from '../../src/application/rules-service.js';
 import { loadConfig } from '../../src/config/env.js';
 import { createJwtTokenVerifier } from '../../src/infrastructure/auth/jwt-token-verifier.js';
 import { createOpenPgpPayloadCrypto } from '../../src/infrastructure/crypto/openpgp-payload-crypto.js';
-import { createFileRulesCatalogRepository } from '../../src/infrastructure/rules/file-rules-catalog-repository.js';
+import { createFixtureRulesRepository } from '../support/rules-fixture.js';
 import { createLogger } from '../../src/shared/logger.js';
 
 const TEST_API_KEY = 'fictional-gov-api-key';
@@ -59,7 +59,7 @@ beforeAll(async () => {
     tokenVerifier: createJwtTokenVerifier({ secret: TEST_JWT_SECRET, issuer: 'fvl-login' }),
     payloadCrypto,
     cryptoKeysService: createCryptoKeysService({ payloadCrypto }),
-    rulesService: createRulesService({ repository: createFileRulesCatalogRepository() }),
+    rulesService: createRulesService({ repository: createFixtureRulesRepository() }),
     governanceService: createGovernanceService({
       nowIso: () => '2026-12-07T15:40:00.000Z',
       seedPatients: [

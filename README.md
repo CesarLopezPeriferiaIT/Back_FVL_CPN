@@ -15,7 +15,7 @@ npm.cmd run test:coverage
 ## Endpoints Principales (`/backend/{ambiente}/v1`)
 - `GET /health` — Sonda pública de salud.
 - `GET /crypto/get-public-keys` — Llaves públicas OpenPGP activas y en retiro (`X-API-Key`).
-- `GET /rules/get-active-version?app=CPN` y `GET /rules/get-bundle?app=CPN&version={v}` — Distribución versionada de `reglas_cpn.json` con SHA-256.
+- `GET /rules/get-active-version?app=CPN` y `GET /rules/get-bundle?app=CPN&version={v}` — Motor de reglas CPN leído en cada petición desde `mat_parametro_valor` (`CPN.REGLAS.PAQUETE`, versión fija `51431ed5-1adf-4f64-b961-8258c0425aa7`) con un usuario de solo lectura; incluye `ruleSetId` (`cpn-reglas-` + huella SHA-256 del JSON canónico). Sin fila válida responde `503 RULES_UNAVAILABLE` y la app sigue con su versión. Carga: `node db/reglas-clinicas/generar-sql-motor.mjs` → el DBA ejecuta `migrations/001`, `migrations/002` y `data/cargar-motor-cpn.sql`.
 - `POST /sync/push-batch` y `POST /sync/resolve-conflict` — Sincronización idempotente con sobre cifrado OpenPGP obligatorio (`X-Payload-Encrypted: openpgp-v1`) y control `ROWVERSION`.
 - `GET /sync/pull-changes?cursor=...&limit=100` — Delta incremental con cursor compuesto opaco y enmascaramiento RBAC.
 - `GET /terms/get-active-version`, `POST /terms/accept-version` — Aceptación idempotente Ley 1581/2012.

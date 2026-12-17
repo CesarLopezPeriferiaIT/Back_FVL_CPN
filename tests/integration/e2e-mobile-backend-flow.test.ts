@@ -24,7 +24,7 @@ import { createSyncService } from '../../src/application/sync-service.js';
 import { loadConfig } from '../../src/config/env.js';
 import { createJwtTokenVerifier } from '../../src/infrastructure/auth/jwt-token-verifier.js';
 import { createOpenPgpPayloadCrypto } from '../../src/infrastructure/crypto/openpgp-payload-crypto.js';
-import { createFileRulesCatalogRepository } from '../../src/infrastructure/rules/file-rules-catalog-repository.js';
+import { createFixtureRulesRepository } from '../support/rules-fixture.js';
 import { createMemorySyncRepository } from '../../src/infrastructure/sync/memory-sync-repository.js';
 import { createLogger } from '../../src/shared/logger.js';
 
@@ -72,7 +72,7 @@ beforeAll(async () => {
     tokenVerifier: createJwtTokenVerifier({ secret: JWT_SECRET, issuer: 'fvl-login' }),
     payloadCrypto,
     cryptoKeysService: createCryptoKeysService({ payloadCrypto }),
-    rulesService: createRulesService({ repository: createFileRulesCatalogRepository() }),
+    rulesService: createRulesService({ repository: createFixtureRulesRepository() }),
     syncService: createSyncService({
       repository: createMemorySyncRepository(),
       nowIso: () => `2026-12-07T16:00:${String(++tick).padStart(2, '0')}.000Z`,
