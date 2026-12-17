@@ -14,7 +14,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "sync:ver": "tsx scripts/ver-sincronizacion.ts"
   },
   "dependencies": {
     "compression": "^1.8.2",

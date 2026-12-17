@@ -4,7 +4,7 @@
  * using in-memory repositories for local development without a database.
  *
  * @author Arquitectura Software FVL
- * @version 1.1.0
+ * @version 1.2.0
  */
 
 import 'dotenv/config';
@@ -19,6 +19,7 @@ import { loadConfig } from './config/env.js';
 import { resolveServerKeys } from './config/pgp-key-source.js';
 import { createJwtTokenVerifier } from './infrastructure/auth/jwt-token-verifier.js';
 import { createMssqlApiKeyVerifier } from './infrastructure/auth/mssql-api-key-verifier.js';
+import { createMssqlUserRoleResolver } from './infrastructure/auth/mssql-user-role-resolver.js';
 import { createOpenPgpPayloadCrypto } from './infrastructure/crypto/openpgp-payload-crypto.js';
 import { createMssqlPool } from './infrastructure/db/mssql-pool.js';
 import { createMssqlGovernanceRepository } from './infrastructure/governance/mssql-governance-repository.js';
@@ -63,6 +64,8 @@ const bootstrap = async (): Promise<void> => {
       secret: config.jwtSecret,
       issuer: config.jwtIssuer,
       audience: config.jwtAudience,
+      // Los tokens del Login no traen el rol: se lee de dbo.usuario.codigo_rol.
+      ...(pool ? { roleResolver: createMssqlUserRoleResolver(pool) } : {}),
     }),
     payloadCrypto,
     cryptoKeysService: createCryptoKeysService({ payloadCrypto }),

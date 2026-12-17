@@ -11,6 +11,7 @@ import sql from 'mssql';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createMssqlApiKeyVerifier } from '../../src/infrastructure/auth/mssql-api-key-verifier.js';
+import { createMssqlUserRoleResolver } from '../../src/infrastructure/auth/mssql-user-role-resolver.js';
 import { createMssqlGovernanceRepository } from '../../src/infrastructure/governance/mssql-governance-repository.js';
 import { createMssqlSyncRepository } from '../../src/infrastructure/sync/mssql-sync-repository.js';
 
@@ -59,6 +60,24 @@ describe('SQL Server 2022 (mssql) repositories', () => {
     expect(boundInputs[0]?.keyHash).toBe(expectedHash);
 
     expect(await verifier.verifyApiKey('unknown-key')).toBe(false);
+  });
+
+  it('resolves the role of an active Login user from dbo.usuario', async () => {
+    const userId = '22222222-2222-4222-8222-222222222222';
+    const { pool, executedSql, boundInputs } = createMockPool([
+      { recordset: [{ codigo_rol: 3 }] },
+      { recordset: [] },
+    ]);
+    const resolver = createMssqlUserRoleResolver(pool);
+
+    expect(await resolver.resolveRoleCode(userId)).toBe(3);
+    expect(executedSql[0]).toContain('FROM dbo.usuario');
+    expect(executedSql[0]).toContain("estado = 'A'");
+    expect(boundInputs[0]?.uuid).toBe(userId);
+
+    expect(await resolver.resolveRoleCode(userId)).toBeNull();
+    expect(await resolver.resolveRoleCode('usr-no-guid')).toBeNull();
+    expect(executedSql).toHaveLength(2);
   });
 
   it('covers findOperation, getEntityState, recordConflictOperation, and listChangesSince in MssqlSyncRepository', async () => {
