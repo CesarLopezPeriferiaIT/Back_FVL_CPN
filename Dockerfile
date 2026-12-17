@@ -13,7 +13,6 @@ ENV NODE_ENV=production
 COPY package*.json ./
 RUN npm ci --omit=dev
 COPY --from=builder /app/dist ./dist
-COPY --from=builder /app/src/infrastructure/rules/reglas_cpn.seed.json ./dist/infrastructure/rules/reglas_cpn.seed.json
 # Llaves OpenPGP del servidor (rutas ./pgp-keypair/*.asc del .env). Las variables
 # PGP_*_KEY_ARMORED, si se definen, tienen prioridad sobre estos archivos.
 COPY --chown=node:node pgp-keypair ./pgp-keypair

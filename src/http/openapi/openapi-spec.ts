@@ -81,6 +81,35 @@ export const buildOpenApiSpec = (config: AppConfig): Readonly<Record<string, unk
           },
         },
       },
+      [`${prefix}/cpn/rule-sets/current`]: {
+        get: {
+          tags: ['Motor de Reglas'],
+          summary: 'Referencia corta del motor vigente (ruleSetId por huella SHA-256 del JSON canonico)',
+          security: [{ ApiKeyAuth: [], BearerAuth: [] }],
+          parameters: [{ name: 'siteId', in: 'query', required: true, schema: { type: 'string', example: '*' } }],
+          responses: {
+            '200': { description: 'ruleSetId, version, siteId, validFrom, validUntil, evaluatorCompatibility' },
+            '400': { description: 'siteId ausente' },
+            '503': { description: 'Motor no disponible: la app sigue con su version activa' },
+          },
+        },
+      },
+      [`${prefix}/cpn/rule-sets/{ruleSetId}`]: {
+        get: {
+          tags: ['Motor de Reglas'],
+          summary: 'Paquete completo: referencia + digest + payload (esquema rule-set.schema.json)',
+          security: [{ ApiKeyAuth: [], BearerAuth: [] }],
+          parameters: [
+            { name: 'ruleSetId', in: 'path', required: true, schema: { type: 'string' } },
+            { name: 'siteId', in: 'query', required: true, schema: { type: 'string', example: '*' } },
+          ],
+          responses: {
+            '200': { description: 'Paquete completo del motor de reglas CPN' },
+            '404': { description: 'ruleSetId no vigente' },
+            '503': { description: 'Motor no disponible' },
+          },
+        },
+      },
       [`${prefix}/rules/get-active-version`]: {
         get: {
           tags: ['Motor de Reglas'],

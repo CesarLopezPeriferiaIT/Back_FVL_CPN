@@ -3,7 +3,7 @@
  * future clinical sync endpoints under /backend/{ambiente}/v{apiVersion}.
  *
  * @author Arquitectura Software FVL
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import { Router } from 'express';
@@ -56,6 +56,38 @@ export const createApiRoutes = (deps: ApiRoutesDeps): Router => {
       const appParam = typeof req.query.app === 'string' ? req.query.app : 'CPN';
       const meta = await deps.rulesService.getActiveVersionMeta(appParam);
       responderOk(res, 'Active rules metadata retrieved', meta);
+    },
+  );
+
+  // Contrato de los lineamientos del motor paramétrico; /rules/* queda para apps ya instaladas.
+  router.get(
+    '/cpn/rule-sets/current',
+    requireApiKey,
+    requireJwt,
+    requirePermission('INGRESO_RIESGO', 'READ'),
+    async (req, res) => {
+      const siteId = typeof req.query.siteId === 'string' ? req.query.siteId : '';
+      responderOk(
+        res,
+        'Current rule set retrieved',
+        await deps.rulesService.getCurrentRuleSet(siteId),
+      );
+    },
+  );
+
+  router.get(
+    '/cpn/rule-sets/:ruleSetId',
+    requireApiKey,
+    requireJwt,
+    requirePermission('INGRESO_RIESGO', 'READ'),
+    async (req, res) => {
+      const siteId = typeof req.query.siteId === 'string' ? req.query.siteId : '';
+      const ruleSetId = String(req.params.ruleSetId);
+      responderOk(
+        res,
+        'Rule set retrieved',
+        await deps.rulesService.getRuleSetPackage(ruleSetId, siteId),
+      );
     },
   );
 

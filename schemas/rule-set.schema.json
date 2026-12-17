@@ -1,0 +1,83 @@
+{
+  "$id": "https://fvl.co/schemas/cpn/rule-set.schema.json",
+  "title": "Paquete del motor de reglas CPN",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ruleSetId": {
+      "type": "string",
+      "pattern": "^cpn-reglas-[0-9a-f]{16}$"
+    },
+    "version": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "siteId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "validFrom": {
+      "type": "string",
+      "minLength": 1
+    },
+    "validUntil": {
+      "type": "string",
+      "minLength": 1
+    },
+    "evaluatorCompatibility": {
+      "type": "object",
+      "properties": {
+        "evaluator": {
+          "type": "string",
+          "const": "motor_reglas_cpn"
+        },
+        "minVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        },
+        "maxVersion": {
+          "type": "string",
+          "pattern": "^\\d+\\.\\d+\\.\\d+$"
+        }
+      },
+      "required": [
+        "evaluator",
+        "minVersion",
+        "maxVersion"
+      ],
+      "additionalProperties": false
+    },
+    "publishedAt": {
+      "type": "string",
+      "minLength": 1
+    },
+    "minimumAppVersion": {
+      "type": "string",
+      "pattern": "^\\d+\\.\\d+\\.\\d+$"
+    },
+    "digest": {
+      "type": "string",
+      "pattern": "^sha-256:[0-9a-f]{64}$"
+    },
+    "payload": {
+      "type": "object",
+      "propertyNames": {
+        "type": "string"
+      },
+      "additionalProperties": {}
+    }
+  },
+  "required": [
+    "ruleSetId",
+    "version",
+    "siteId",
+    "validFrom",
+    "validUntil",
+    "evaluatorCompatibility",
+    "publishedAt",
+    "minimumAppVersion",
+    "digest",
+    "payload"
+  ],
+  "additionalProperties": false
+}

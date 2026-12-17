@@ -14,6 +14,7 @@ export type DomainErrorCode =
   | 'ENCRYPTION_REQUIRED'
   | 'ENCRYPTION_KEY_ROTATED'
   | 'DECRYPTION_FAILED'
+  | 'RULES_UNAVAILABLE'
   | 'INTERNAL_ERROR';
 
 export type DomainError = Error & {

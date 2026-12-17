@@ -2,7 +2,7 @@
  * Zod-validated environment configuration for the CPN backend microservice.
  *
  * @author Arquitectura Software FVL
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import { z } from 'zod';
@@ -32,6 +32,9 @@ const envSchema = z.object({
     .string()
     .default('true')
     .transform((v) => v.toLowerCase() !== 'false'),
+  // Usuario SQL de solo lectura del motor de reglas (lineamientos, Seguridad y permisos).
+  CPN_RULES_SQL_USER: z.string().default(''),
+  CPN_RULES_SQL_PASSWORD: z.string().default(''),
   DB_TRUST_SERVER_CERTIFICATE: z
     .string()
     .default('false')
@@ -63,6 +66,8 @@ export type AppConfig = {
     readonly encrypt: boolean;
     readonly trustServerCertificate: boolean;
   };
+  /** Credenciales de solo lectura del motor de reglas; null si no están configuradas. */
+  readonly rulesDb: { readonly user: string; readonly password: string } | null;
 };
 
 export const loadConfig = (rawEnv: NodeJS.ProcessEnv = process.env): AppConfig => {
@@ -94,5 +99,9 @@ export const loadConfig = (rawEnv: NodeJS.ProcessEnv = process.env): AppConfig =
       encrypt: parsed.DB_ENCRYPT,
       trustServerCertificate: parsed.DB_TRUST_SERVER_CERTIFICATE,
     },
+    rulesDb:
+      parsed.CPN_RULES_SQL_USER && parsed.CPN_RULES_SQL_PASSWORD
+        ? { user: parsed.CPN_RULES_SQL_USER, password: parsed.CPN_RULES_SQL_PASSWORD }
+        : null,
   };
 };
