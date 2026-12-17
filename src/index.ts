@@ -4,7 +4,7 @@
  * using in-memory repositories for local development without a database.
  *
  * @author Arquitectura Software FVL
- * @version 1.1.0
+ * @version 1.2.0
  */
 
 import 'dotenv/config';
@@ -16,12 +16,11 @@ import { createGovernanceService } from './application/governance-service.js';
 import { createRulesService } from './application/rules-service.js';
 import { createSyncService } from './application/sync-service.js';
 import { loadConfig } from './config/env.js';
+import { resolveServerKeys } from './config/pgp-key-source.js';
 import { createJwtTokenVerifier } from './infrastructure/auth/jwt-token-verifier.js';
 import { createMssqlApiKeyVerifier } from './infrastructure/auth/mssql-api-key-verifier.js';
-import {
-  createOpenPgpPayloadCrypto,
-  type ServerKeyMaterial,
-} from './infrastructure/crypto/openpgp-payload-crypto.js';
+import { createMssqlUserRoleResolver } from './infrastructure/auth/mssql-user-role-resolver.js';
+import { createOpenPgpPayloadCrypto } from './infrastructure/crypto/openpgp-payload-crypto.js';
 import { createMssqlPool } from './infrastructure/db/mssql-pool.js';
 import { createMssqlGovernanceRepository } from './infrastructure/governance/mssql-governance-repository.js';
 import { createFileRulesCatalogRepository } from './infrastructure/rules/file-rules-catalog-repository.js';
@@ -33,18 +32,9 @@ const bootstrap = async (): Promise<void> => {
   const config = loadConfig();
   const logger = createLogger();
 
-  const keys: ServerKeyMaterial[] = [];
-  if (config.pgpPublicKeyPath) {
-    keys.push({
-      kid: config.pgpActiveKid,
-      status: 'ACTIVE',
-      publicKeyArmored: readFileSync(config.pgpPublicKeyPath, 'utf8'),
-      ...(config.pgpPrivateKeyPath
-        ? { privateKeyArmored: readFileSync(config.pgpPrivateKeyPath, 'utf8') }
-        : {}),
-      ...(config.pgpPrivateKeyPassphrase ? { passphrase: config.pgpPrivateKeyPassphrase } : {}),
-      expiresAt: '2027-12-31T23:59:59.000Z',
-    });
+  const keys = resolveServerKeys(config, (path) => readFileSync(path, 'utf8'));
+  if (keys.length === 0) {
+    logger.warn('Sin llave OpenPGP configurada: /sync/push-batch rechazara los lotes cifrados.');
   }
 
   const useSqlServer = Boolean(config.db.password);
@@ -73,6 +63,9 @@ const bootstrap = async (): Promise<void> => {
     tokenVerifier: createJwtTokenVerifier({
       secret: config.jwtSecret,
       issuer: config.jwtIssuer,
+      audience: config.jwtAudience,
+      // Los tokens del Login no traen el rol: se lee de dbo.usuario.codigo_rol.
+      ...(pool ? { roleResolver: createMssqlUserRoleResolver(pool) } : {}),
     }),
     payloadCrypto,
     cryptoKeysService: createCryptoKeysService({ payloadCrypto }),

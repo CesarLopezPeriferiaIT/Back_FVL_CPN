@@ -15,9 +15,12 @@ const envSchema = z.object({
   TRUSTED_PROXY_CIDRS: z.string().default('loopback'),
   JWT_SECRET: z.string().min(16).default('fictional-local-dev-jwt-secret-key-32c'),
   JWT_ISSUER: z.string().min(1).default('fvl-login'),
+  JWT_AUDIENCE: z.string().min(1).default('fvl-clients'),
   DEV_STATIC_API_KEY: z.string().default(''),
   PGP_ACTIVE_KID: z.string().min(1).default('fvl-cpn-2026-k1'),
+  PGP_PUBLIC_KEY_ARMORED: z.string().default(''),
   PGP_PUBLIC_KEY_PATH: z.string().default(''),
+  PGP_PRIVATE_KEY_ARMORED: z.string().default(''),
   PGP_PRIVATE_KEY_PATH: z.string().default(''),
   PGP_PRIVATE_KEY_PASSPHRASE: z.string().default(''),
   DB_SERVER: z.string().default('localhost'),
@@ -43,9 +46,12 @@ export type AppConfig = {
   readonly trustedProxyCidrs: string;
   readonly jwtSecret: string;
   readonly jwtIssuer: string;
+  readonly jwtAudience: string;
   readonly devStaticApiKey: string;
   readonly pgpActiveKid: string;
+  readonly pgpPublicKeyArmored: string;
   readonly pgpPublicKeyPath: string;
+  readonly pgpPrivateKeyArmored: string;
   readonly pgpPrivateKeyPath: string;
   readonly pgpPrivateKeyPassphrase: string;
   readonly db: {
@@ -71,9 +77,12 @@ export const loadConfig = (rawEnv: NodeJS.ProcessEnv = process.env): AppConfig =
     trustedProxyCidrs: parsed.TRUSTED_PROXY_CIDRS,
     jwtSecret: parsed.JWT_SECRET,
     jwtIssuer: parsed.JWT_ISSUER,
+    jwtAudience: parsed.JWT_AUDIENCE,
     devStaticApiKey: parsed.DEV_STATIC_API_KEY,
     pgpActiveKid: parsed.PGP_ACTIVE_KID,
+    pgpPublicKeyArmored: parsed.PGP_PUBLIC_KEY_ARMORED,
     pgpPublicKeyPath: parsed.PGP_PUBLIC_KEY_PATH,
+    pgpPrivateKeyArmored: parsed.PGP_PRIVATE_KEY_ARMORED,
     pgpPrivateKeyPath: parsed.PGP_PRIVATE_KEY_PATH,
     pgpPrivateKeyPassphrase: parsed.PGP_PRIVATE_KEY_PASSPHRASE,
     db: {

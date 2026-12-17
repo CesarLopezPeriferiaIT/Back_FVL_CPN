@@ -10,6 +10,8 @@ export default defineConfig({
       reporter: ['text', 'lcov'],
       include: ['src/**/*.ts'],
       exclude: ['src/index.ts'],
+      // Mismo piso que Back_FVL_Login y AppMobile_FVL_CPN.
+      thresholds: { lines: 80, functions: 80, branches: 80, statements: 80 },
     },
   },
 });

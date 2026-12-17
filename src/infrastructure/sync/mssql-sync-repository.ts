@@ -1,15 +1,17 @@
 /**
  * Full SQL Server 2022 (mssql) adapter for SyncRepositoryPort matching the exact
- * BD_CONTROL_PRENATAL.dbo schema (dbo.mat_sync_operacion, dbo.mat_paciente with
- * ROWVERSION optimistic concurrency, and append-only dbo.mat_auditoria).
+ * BD_CONTROL_PRENATAL.dbo schema: each operation is written into its clinical
+ * table (mssql-sync-materializer), then traced in dbo.mat_sync_operacion and the
+ * append-only dbo.mat_auditoria, all in one transaction.
  *
  * @author Arquitectura Software FVL
- * @version 1.1.0
+ * @version 1.2.0
  */
 
 import sql from 'mssql';
 
 import type { CpnModule } from '../../domain/rbac-policy.js';
+import { createMssqlSyncMaterializer, rejectionCodeOf } from './mssql-sync-materializer.js';
 import type {
   StoredEntityState,
   StoredSyncOperation,
@@ -61,6 +63,26 @@ export const createMssqlSyncRepository = (pool: sql.ConnectionPool): SyncReposit
   },
 
   getEntityState: async (entityType, entityId): Promise<StoredEntityState | null> => {
+    if (entityType === 'VISITA' || entityType === 'ALERTA_GESTION') {
+      const table = entityType === 'VISITA' ? 'dbo.mat_visita' : 'dbo.mat_alerta';
+      const state = await pool
+        .request()
+        .input('id', sql.UniqueIdentifier, entityId)
+        .query<{ readonly id: string; readonly version_fila: Buffer }>(
+          `SELECT id, version_fila FROM ${table} WHERE id = @id`,
+        );
+      const found = state.recordset[0];
+      return found
+        ? {
+            entityType,
+            entityId: found.id,
+            rowVersionHex: bufferToRowVersionHex(found.version_fila) ?? '0x0000000000000000',
+            updatedAtIso: new Date(0).toISOString(),
+            module: entityType === 'VISITA' ? 'INGRESO_RIESGO' : 'BIENESTAR_PARTO_CIERRE',
+            payload: {},
+          }
+        : null;
+    }
     if (entityType !== 'PACIENTE') {
       return null;
     }
@@ -101,33 +123,28 @@ export const createMssqlSyncRepository = (pool: sql.ConnectionPool): SyncReposit
     const tx = new sql.Transaction(pool);
     await tx.begin();
     try {
-      let resultingRv: Buffer | null = null;
-
-      if (operation.entityType === 'PACIENTE') {
-        const nacimientoFecha =
-          typeof operation.payload.nacimientoFecha === 'string'
-            ? operation.payload.nacimientoFecha
-            : null;
-        const municipioCodigo =
-          typeof operation.payload.municipioCodigo === 'string'
-            ? operation.payload.municipioCodigo
-            : null;
-
-        const upsertRes = await new sql.Request(tx)
-          .input('id', sql.UniqueIdentifier, operation.entityId)
-          .input('nacimientoFecha', sql.Date, nacimientoFecha ? new Date(nacimientoFecha) : null)
-          .input('municipioCodigo', sql.VarChar(5), municipioCodigo)
-          .query<{ readonly version_fila: Buffer }>(
-            `MERGE dbo.mat_paciente AS tgt
-             USING (SELECT @id AS id) AS src ON tgt.id = src.id
-             WHEN MATCHED THEN
-               UPDATE SET nacimiento_fecha = @nacimientoFecha, municipio_codigo = @municipioCodigo
-             WHEN NOT MATCHED THEN
-               INSERT (id, nacimiento_fecha, municipio_codigo)
-               VALUES (@id, @nacimientoFecha, @municipioCodigo)
-             OUTPUT inserted.version_fila;`,
-          );
-        resultingRv = upsertRes.recordset[0]?.version_fila ?? null;
+      let resultingRv: Buffer;
+      try {
+        resultingRv = await createMssqlSyncMaterializer(tx).apply(
+          operation,
+          userId,
+          serverReceivedAtIso,
+        );
+      } catch (error) {
+        const code = rejectionCodeOf(error);
+        if (!code) {
+          throw error;
+        }
+        // No se puede escribir nunca (referencia inexistente, dato faltante): se rechaza sin reintento.
+        await tx.rollback();
+        return {
+          operationId: operation.operationId,
+          entityId: operation.entityId,
+          status: 'RECHAZADA_VALIDACION',
+          resultingRowVersionHex: null,
+          serverReceivedAtIso,
+          errorCode: code,
+        };
       }
 
       const huellaBuf = hexToBuffer(operation.payloadSha256Hex);
@@ -181,14 +198,14 @@ export const createMssqlSyncRepository = (pool: sql.ConnectionPool): SyncReposit
     }
   },
 
-  recordConflictOperation: async ({ operation, serverSnapshot, serverReceivedAtIso }) => {
+  recordConflictOperation: async ({ operation, serverSnapshot, userId, serverReceivedAtIso }) => {
     const huellaBuf = hexToBuffer(operation.payloadSha256Hex);
     const baseRvBuf = operation.baseRowVersionHex ? hexToBuffer(operation.baseRowVersionHex) : null;
     await pool
       .request()
       .input('id', sql.UniqueIdentifier, operation.operationId)
       .input('instalacionId', sql.UniqueIdentifier, DEFAULT_INSTALLATION_ID)
-      .input('usuarioId', sql.UniqueIdentifier, DEFAULT_INSTALLATION_ID)
+      .input('usuarioId', sql.UniqueIdentifier, userId)
       .input('visitaId', sql.UniqueIdentifier, operation.visitId ?? null)
       .input('objetoId', sql.UniqueIdentifier, operation.entityId)
       .input('tipoObjeto', sql.VarChar(40), operation.entityType)
