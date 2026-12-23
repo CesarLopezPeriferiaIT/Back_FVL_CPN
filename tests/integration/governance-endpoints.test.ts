@@ -105,14 +105,14 @@ beforeAll(async () => {
 describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)', () => {
   it('handles idempotent Terms acceptance', async () => {
     const active = await request(app)
-      .get('/backend/dev/v1/terms/get-active-version')
+      .get('/cpn/dev/v1/terms/get-active-version')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(active.status).toBe(200);
     expect(active.body.data.acceptedByUser).toBe(false);
 
     const first = await request(app)
-      .post('/backend/dev/v1/terms/accept-version')
+      .post('/cpn/dev/v1/terms/accept-version')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({ versionId: active.body.data.id });
@@ -120,7 +120,7 @@ describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)'
     expect(first.body.data.idempotentReplay).toBe(false);
 
     const second = await request(app)
-      .post('/backend/dev/v1/terms/accept-version')
+      .post('/cpn/dev/v1/terms/accept-version')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({ versionId: active.body.data.id });
@@ -130,7 +130,7 @@ describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)'
 
   it('masks sensitive HIV events for role 3 and audits sensitive read for role 1', async () => {
     const auxHist = await request(app)
-      .get('/backend/dev/v1/patients/get-clinical-history/pat-gov-1')
+      .get('/cpn/dev/v1/patients/get-clinical-history/pat-gov-1')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${auxJwt}`);
     expect(auxHist.status).toBe(200);
@@ -138,7 +138,7 @@ describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)'
     expect(auxHist.body.data.events[0].masked).toBe(true);
 
     const mdHist = await request(app)
-      .get('/backend/dev/v1/patients/get-clinical-history/pat-gov-1')
+      .get('/cpn/dev/v1/patients/get-clinical-history/pat-gov-1')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(mdHist.status).toBe(200);
@@ -147,7 +147,7 @@ describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)'
 
   it('enforces REFER_EXPORT RBAC on /exports/register-export and updates SIVIGILA with audit trail', async () => {
     const denied = await request(app)
-      .post('/backend/dev/v1/exports/register-export')
+      .post('/cpn/dev/v1/exports/register-export')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${auxJwt}`)
       .send({
@@ -158,7 +158,7 @@ describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)'
     expect(denied.status).toBe(403);
 
     const allowed = await request(app)
-      .post('/backend/dev/v1/exports/register-export')
+      .post('/cpn/dev/v1/exports/register-export')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({
@@ -169,7 +169,7 @@ describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)'
     expect(allowed.status).toBe(201);
 
     const siv = await request(app)
-      .post('/backend/dev/v1/sivigila/siv-gov-1/status')
+      .post('/cpn/dev/v1/sivigila/siv-gov-1/status')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({ status: 'NOTIFICADA', note: 'Enviada al INS' });
@@ -177,7 +177,7 @@ describe('Governance endpoints (Terms, Patients/RBAC, Exports, SIVIGILA, Audit)'
     expect(siv.body.data.status).toBe('NOTIFICADA');
 
     const audit = await request(app)
-      .get('/backend/dev/v1/audit/entries')
+      .get('/cpn/dev/v1/audit/entries')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(audit.status).toBe(200);

@@ -2,10 +2,13 @@
  * Zod-validated environment configuration for the CPN backend microservice.
  *
  * @author Arquitectura Software FVL
- * @version 1.1.0
+ * @version 1.2.0
  */
 
 import { z } from 'zod';
+
+/** Secreto HS256 ficticio: solo para desarrollo local sin configuración. Es público, no protege nada. */
+const DEV_JWT_SECRET = 'fictional-local-dev-jwt-secret-key-32c';
 
 const envSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3002),
@@ -13,7 +16,10 @@ const envSchema = z.object({
   API_VERSION: z.coerce.number().int().min(1).default(1),
   CORS_ALLOWED_ORIGINS: z.string().default(''),
   TRUSTED_PROXY_CIDRS: z.string().default('loopback'),
-  JWT_SECRET: z.string().min(16).default('fictional-local-dev-jwt-secret-key-32c'),
+  // JWKS del Login: llaves públicas con las que se verifican los tokens RS256.
+  JWT_JWKS_URL: z.union([z.literal(''), z.url({ protocol: /^https?$/ })]).default(''),
+  // Obsoleto: secreto HS256 compartido con el Login. Se retira al terminar la transición a RS256.
+  JWT_SECRET: z.union([z.literal(''), z.string().min(16)]).default(''),
   JWT_ISSUER: z.string().min(1).default('fvl-login'),
   JWT_AUDIENCE: z.string().min(1).default('fvl-clients'),
   DEV_STATIC_API_KEY: z.string().default(''),
@@ -47,7 +53,10 @@ export type AppConfig = {
   readonly apiVersion: number;
   readonly corsAllowedOrigins: readonly string[];
   readonly trustedProxyCidrs: string;
-  readonly jwtSecret: string;
+  /** JWKS del Login para tokens RS256; null si no está configurado. */
+  readonly jwtJwksUrl: string | null;
+  /** Secreto HS256 obsoleto; null si los tokens HS256 no se aceptan. */
+  readonly jwtSecret: string | null;
   readonly jwtIssuer: string;
   readonly jwtAudience: string;
   readonly devStaticApiKey: string;
@@ -70,6 +79,24 @@ export type AppConfig = {
   readonly rulesDb: { readonly user: string; readonly password: string } | null;
 };
 
+type JwtKeyEnv = Pick<z.infer<typeof envSchema>, 'AMBIENTE' | 'JWT_JWKS_URL' | 'JWT_SECRET'>;
+
+const resolveJwtKeys = (env: JwtKeyEnv): Pick<AppConfig, 'jwtJwksUrl' | 'jwtSecret'> => {
+  const jwtJwksUrl = env.JWT_JWKS_URL || null;
+  const jwtSecret = env.JWT_SECRET || null;
+  if (env.AMBIENTE === 'dev') {
+    return { jwtJwksUrl, jwtSecret: jwtSecret ?? (jwtJwksUrl ? null : DEV_JWT_SECRET) };
+  }
+  if (!jwtJwksUrl && !jwtSecret) {
+    throw new Error('Defina JWT_JWKS_URL para verificar los tokens del Login.');
+  }
+  // Quien altere la respuesta del JWKS podría emitir tokens propios: fuera de dev se exige TLS.
+  if (jwtJwksUrl && !jwtJwksUrl.toLowerCase().startsWith('https://')) {
+    throw new Error(`JWT_JWKS_URL debe usar https:// en ${env.AMBIENTE}.`);
+  }
+  return { jwtJwksUrl, jwtSecret };
+};
+
 export const loadConfig = (rawEnv: NodeJS.ProcessEnv = process.env): AppConfig => {
   const parsed = envSchema.parse(rawEnv);
   return {
@@ -80,7 +107,7 @@ export const loadConfig = (rawEnv: NodeJS.ProcessEnv = process.env): AppConfig =
       .map((s) => s.trim())
       .filter(Boolean),
     trustedProxyCidrs: parsed.TRUSTED_PROXY_CIDRS,
-    jwtSecret: parsed.JWT_SECRET,
+    ...resolveJwtKeys(parsed),
     jwtIssuer: parsed.JWT_ISSUER,
     jwtAudience: parsed.JWT_AUDIENCE,
     devStaticApiKey: parsed.DEV_STATIC_API_KEY,

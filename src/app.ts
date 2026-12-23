@@ -3,7 +3,7 @@
  * dependencies, security headers, health probe, and centralized error handling.
  *
  * @author Arquitectura Software FVL
- * @version 1.1.0
+ * @version 1.2.0
  */
 
 import express, { type Express } from 'express';
@@ -69,7 +69,7 @@ export const createApp = (deps: AppDeps): Express => {
     });
   });
 
-  const basePath = `/backend/${deps.config.ambiente}/v${deps.config.apiVersion}`;
+  const basePath = `/cpn/${deps.config.ambiente}/v${deps.config.apiVersion}`;
   app.use(
     basePath,
     createApiRoutes({

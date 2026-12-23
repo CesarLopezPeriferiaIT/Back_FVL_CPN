@@ -3,7 +3,7 @@
  * connection pool factory.
  *
  * @author Arquitectura Software FVL
- * @version 1.0.0
+ * @version 1.0.1
  */
 
 import sql from 'mssql';
@@ -50,7 +50,9 @@ describe('createMssqlPool', () => {
   it('constructs and connects an encrypted mssql ConnectionPool', async () => {
     const connectSpy = vi
       .spyOn(sql.ConnectionPool.prototype, 'connect')
-      .mockResolvedValue({} as unknown as sql.ConnectionPool);
+      // Los tipos de mssql exponen también connect(callback): void, que es la sobrecarga que
+      // toma spyOn; `never` encaja en ambas firmas sin alterar el comportamiento de la prueba.
+      .mockResolvedValue({} as never);
 
     try {
       const pool = await createMssqlPool({

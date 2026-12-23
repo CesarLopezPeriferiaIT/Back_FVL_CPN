@@ -93,19 +93,19 @@ describe('Edge cases, validation errors, and security rejection paths', () => {
 
   it('rejects invalid API key, invalid JWT, and incomplete JWT claims', async () => {
     const badKey = await request(app)
-      .get('/backend/dev/v1/crypto/get-public-keys')
+      .get('/cpn/dev/v1/crypto/get-public-keys')
       .set('x-api-key', 'wrong-key');
     expect(badKey.status).toBe(401);
 
     const badJwt = await request(app)
-      .get('/backend/dev/v1/rules/get-active-version?app=CPN')
+      .get('/cpn/dev/v1/rules/get-active-version?app=CPN')
       .set('x-api-key', API_KEY)
       .set('authorization', 'Bearer invalid.jwt.token');
     expect(badJwt.status).toBe(401);
 
     const incompleteJwt = jwt.sign({ sub: 'usr-no-role' }, JWT_SECRET, { issuer: 'fvl-login' });
     const noRole = await request(app)
-      .get('/backend/dev/v1/rules/get-active-version?app=CPN')
+      .get('/cpn/dev/v1/rules/get-active-version?app=CPN')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${incompleteJwt}`);
     expect(noRole.status).toBe(401);
@@ -113,19 +113,19 @@ describe('Edge cases, validation errors, and security rejection paths', () => {
 
   it('rejects invalid app/version in /rules and unsupported OpenPGP header/body in /sync', async () => {
     const badApp = await request(app)
-      .get('/backend/dev/v1/rules/get-active-version?app=HPP')
+      .get('/cpn/dev/v1/rules/get-active-version?app=HPP')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(badApp.status).toBe(400);
 
     const missingVersion = await request(app)
-      .get('/backend/dev/v1/rules/get-bundle?app=CPN&version=99.9.9')
+      .get('/cpn/dev/v1/rules/get-bundle?app=CPN&version=99.9.9')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(missingVersion.status).toBe(404);
 
     const badEncHeader = await request(app)
-      .post('/backend/dev/v1/sync/push-batch')
+      .post('/cpn/dev/v1/sync/push-batch')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .set('x-payload-encrypted', 'unsupported-v9')
@@ -133,7 +133,7 @@ describe('Edge cases, validation errors, and security rejection paths', () => {
     expect(badEncHeader.status).toBe(400);
 
     const badCursor = await request(app)
-      .get('/backend/dev/v1/sync/pull-changes?cursor=not-a-valid-cursor')
+      .get('/cpn/dev/v1/sync/pull-changes?cursor=not-a-valid-cursor')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(badCursor.status).toBe(400);
@@ -141,46 +141,46 @@ describe('Edge cases, validation errors, and security rejection paths', () => {
 
   it('handles governance search, 404 patient/sivigila, and 403 audit for role 3', async () => {
     const search = await request(app)
-      .get('/backend/dev/v1/patients/search-patients?q=76001')
+      .get('/cpn/dev/v1/patients/search-patients?q=76001')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(search.status).toBe(200);
 
     const missingPat = await request(app)
-      .get('/backend/dev/v1/patients/get-clinical-history/nonexistent')
+      .get('/cpn/dev/v1/patients/get-clinical-history/nonexistent')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`);
     expect(missingPat.status).toBe(404);
 
     const deniedAudit = await request(app)
-      .get('/backend/dev/v1/audit/entries')
+      .get('/cpn/dev/v1/audit/entries')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${auxJwt}`);
     expect(deniedAudit.status).toBe(403);
 
     const missingSiv = await request(app)
-      .post('/backend/dev/v1/sivigila/nonexistent/status')
+      .post('/cpn/dev/v1/sivigila/nonexistent/status')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({ status: 'NOTIFICADA' });
     expect(missingSiv.status).toBe(404);
 
     const badTerms = await request(app)
-      .post('/backend/dev/v1/terms/accept-version')
+      .post('/cpn/dev/v1/terms/accept-version')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({});
     expect(badTerms.status).toBe(400);
 
     const badExport = await request(app)
-      .post('/backend/dev/v1/exports/register-export')
+      .post('/cpn/dev/v1/exports/register-export')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({ visitId: 'v1', documentType: 'RESUMEN_REMISION', sha256Hex: 'short' });
     expect(badExport.status).toBe(400);
 
     const badSivBody = await request(app)
-      .post('/backend/dev/v1/sivigila/siv-1/status')
+      .post('/cpn/dev/v1/sivigila/siv-1/status')
       .set('x-api-key', API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({ status: 'INVALID' });

@@ -87,7 +87,7 @@ beforeAll(async () => {
   });
   const addr = server.address() as AddressInfo;
   baseUrl = `http://127.0.0.1:${addr.port}`;
-  apiPrefix = `${baseUrl}/backend/dev/v1`;
+  apiPrefix = `${baseUrl}/cpn/dev/v1`;
 
   mdJwt = jwt.sign({ sub: 'usr-e2e-md', roleCode: 1 }, JWT_SECRET, {
     issuer: 'fvl-login',
