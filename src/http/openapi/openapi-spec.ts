@@ -3,13 +3,13 @@
  * schemes (X-API-Key, Bearer JWT), and OpenPGP encrypted payload envelopes.
  *
  * @author Arquitectura Software FVL
- * @version 1.0.0
+ * @version 1.1.0
  */
 
 import type { AppConfig } from '../../config/env.js';
 
 export const buildOpenApiSpec = (config: AppConfig): Readonly<Record<string, unknown>> => {
-  const prefix = `/backend/${config.ambiente}/v${config.apiVersion}`;
+  const prefix = `/cpn/${config.ambiente}/v${config.apiVersion}`;
 
   return {
     openapi: '3.1.0',

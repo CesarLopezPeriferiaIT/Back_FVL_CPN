@@ -17,6 +17,7 @@ import { createRulesService } from './application/rules-service.js';
 import { createSyncService } from './application/sync-service.js';
 import { loadConfig } from './config/env.js';
 import { resolveServerKeys } from './config/pgp-key-source.js';
+import { createJwksKeySource } from './infrastructure/auth/jwks-key-source.js';
 import { createJwtTokenVerifier } from './infrastructure/auth/jwt-token-verifier.js';
 import { createMssqlApiKeyVerifier } from './infrastructure/auth/mssql-api-key-verifier.js';
 import { createMssqlUserRoleResolver } from './infrastructure/auth/mssql-user-role-resolver.js';
@@ -69,6 +70,14 @@ const bootstrap = async (): Promise<void> => {
     ...(pool ? { repository: createMssqlGovernanceRepository(pool) } : {}),
   });
 
+  if (config.jwtSecret) {
+    logger.warn(
+      config.jwtJwksUrl
+        ? 'JWT_SECRET sigue definido: retirelo cuando el Login firme solo con RS256.'
+        : 'JWT_JWKS_URL no configurado: los tokens RS256 del Login se rechazaran.',
+    );
+  }
+
   const app = createApp({
     config,
     logger,
@@ -79,7 +88,15 @@ const bootstrap = async (): Promise<void> => {
             Boolean(config.devStaticApiKey) && rawKey === config.devStaticApiKey,
         },
     tokenVerifier: createJwtTokenVerifier({
-      secret: config.jwtSecret,
+      ...(config.jwtJwksUrl
+        ? {
+            jwks: createJwksKeySource({
+              url: config.jwtJwksUrl,
+              onUnavailable: (reason) => logger.warn('JWKS del Login no disponible', { reason }),
+            }),
+          }
+        : {}),
+      ...(config.jwtSecret ? { secret: config.jwtSecret } : {}),
       issuer: config.jwtIssuer,
       audience: config.jwtAudience,
       // Los tokens del Login no traen el rol: se lee de dbo.usuario.codigo_rol.

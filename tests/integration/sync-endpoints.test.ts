@@ -88,7 +88,7 @@ beforeAll(async () => {
 describe('Sync endpoints with OpenPGP, ROWVERSION conflicts, and RBAC pull masking', () => {
   it('rejects unencrypted POST /sync/push-batch with 400 ENCRYPTION_REQUIRED', async () => {
     const res = await request(app)
-      .post('/backend/dev/v1/sync/push-batch')
+      .post('/cpn/dev/v1/sync/push-batch')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .send({ batchId: 'b0', installationId: 'inst-1', operations: [] });
@@ -128,7 +128,7 @@ describe('Sync endpoints with OpenPGP, ROWVERSION conflicts, and RBAC pull maski
 
     const encrypted = await payloadCrypto.encryptJsonPayload(JSON.stringify(batchBody));
     const pushRes = await request(app)
-      .post('/backend/dev/v1/sync/push-batch')
+      .post('/cpn/dev/v1/sync/push-batch')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .set('x-payload-encrypted', 'openpgp-v1')
@@ -158,7 +158,7 @@ describe('Sync endpoints with OpenPGP, ROWVERSION conflicts, and RBAC pull maski
     };
     const encConflict = await payloadCrypto.encryptJsonPayload(JSON.stringify(staleUpdate));
     const conflictRes = await request(app)
-      .post('/backend/dev/v1/sync/push-batch')
+      .post('/cpn/dev/v1/sync/push-batch')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .set('x-payload-encrypted', 'openpgp-v1')
@@ -177,7 +177,7 @@ describe('Sync endpoints with OpenPGP, ROWVERSION conflicts, and RBAC pull maski
       }),
     );
     const resolveRes = await request(app)
-      .post('/backend/dev/v1/sync/resolve-conflict')
+      .post('/cpn/dev/v1/sync/resolve-conflict')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${mdJwt}`)
       .set('x-payload-encrypted', 'openpgp-v1')
@@ -187,7 +187,7 @@ describe('Sync endpoints with OpenPGP, ROWVERSION conflicts, and RBAC pull maski
 
     // Pull-changes para Auxiliar (rol 3) enmascara el evento sensible de VIH (P08).
     const pullAux = await request(app)
-      .get('/backend/dev/v1/sync/pull-changes?limit=50')
+      .get('/cpn/dev/v1/sync/pull-changes?limit=50')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${auxJwt}`);
     expect(pullAux.status).toBe(200);

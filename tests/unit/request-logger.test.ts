@@ -28,21 +28,21 @@ const run = (url: string, status: number, locals: Record<string, unknown> = {}) 
 
 describe('request logger', () => {
   it('logs success as info with the sync summary and without the query string', () => {
-    const { logger, next } = run('/backend/dev/v1/sync/push-batch?token=secreto', 200, {
+    const { logger, next } = run('/cpn/dev/v1/sync/push-batch?token=secreto', 200, {
       syncSummary: { APLICADA: 2 },
     });
     expect(next).toHaveBeenCalled();
     expect(logger.info).toHaveBeenCalledWith(
-      'POST /backend/dev/v1/sync/push-batch -> 200',
+      'POST /cpn/dev/v1/sync/push-batch -> 200',
       expect.objectContaining({ status: 200, sync: { APLICADA: 2 } }),
     );
     expect(JSON.stringify(logger.info.mock.calls)).not.toContain('secreto');
   });
 
   it('logs client errors as warn with the error code and server errors as error', () => {
-    const client = run('/backend/dev/v1/sync/push-batch', 401, { errorCode: 'UNAUTHORIZED' });
+    const client = run('/cpn/dev/v1/sync/push-batch', 401, { errorCode: 'UNAUTHORIZED' });
     expect(client.logger.warn).toHaveBeenCalledWith(
-      'POST /backend/dev/v1/sync/push-batch -> 401',
+      'POST /cpn/dev/v1/sync/push-batch -> 401',
       expect.objectContaining({ errorCode: 'UNAUTHORIZED' }),
     );
     expect(run('/x', 503).logger.error).toHaveBeenCalled();

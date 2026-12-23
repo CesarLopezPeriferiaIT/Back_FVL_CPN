@@ -1,6 +1,6 @@
 /**
  * Express router assembling public key discovery, rules distribution, and
- * future clinical sync endpoints under /backend/{ambiente}/v{apiVersion}.
+ * future clinical sync endpoints under /cpn/{ambiente}/v{apiVersion}.
  *
  * @author Arquitectura Software FVL
  * @version 1.1.0

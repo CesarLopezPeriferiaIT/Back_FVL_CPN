@@ -12,7 +12,7 @@ npm.cmd test
 npm.cmd run test:coverage
 ```
 
-## Endpoints Principales (`/backend/{ambiente}/v1`)
+## Endpoints Principales (`/cpn/{ambiente}/v1`)
 - `GET /health` — Sonda pública de salud.
 - `GET /crypto/get-public-keys` — Llaves públicas OpenPGP activas y en retiro (`X-API-Key`).
 - `GET /rules/get-active-version?app=CPN` y `GET /rules/get-bundle?app=CPN&version={v}` — Motor de reglas CPN leído en cada petición desde `mat_parametro_valor` (`CPN.REGLAS.PAQUETE`, versión fija `51431ed5-1adf-4f64-b961-8258c0425aa7`) con un usuario de solo lectura; incluye `ruleSetId` (`cpn-reglas-` + huella SHA-256 del JSON canónico). Sin fila válida responde `503 RULES_UNAVAILABLE` y la app sigue con su versión. Carga: `node db/reglas-clinicas/generar-sql-motor.mjs` → el DBA ejecuta `migrations/001`, `migrations/002` y `data/cargar-motor-cpn.sql`.
@@ -21,6 +21,17 @@ npm.cmd run test:coverage
 - `GET /terms/get-active-version`, `POST /terms/accept-version` — Aceptación idempotente Ley 1581/2012.
 - `GET /patients/search-patients`, `GET /patients/get-clinical-history/:patientId` — Búsqueda e historial seudonimizado con auditoría append-only.
 - `POST /exports/register-export`, `GET /audit/entries`, `POST /sivigila/:id/status` — Trazabilidad institucional y SIVIGILA.
+
+## Verificación de los tokens del Login
+
+| Variable | Uso |
+| --- | --- |
+| `JWT_JWKS_URL` | JWKS público de `Back_FVL_Login` (`/backend/{ambiente}/v1/.well-known/jwks.json`). Habilita los tokens RS256. Fuera de `dev` exige `https://`. |
+| `JWT_SECRET` | Obsoleto. Mismo valor que `JWT_ACCESS_SECRET` del Login. Vacío: los tokens HS256 se rechazan. |
+
+Fuera de `dev` el servicio no arranca si faltan las dos. Las llaves se guardan 5 minutos en memoria y un `kid` nuevo fuerza una consulta (máximo una cada 30 segundos), así que el Login puede rotar su llave sin redesplegar este servicio. Si el JWKS no responde y la llave no está en memoria, se responde 503 y no 401, para que la app reintente sin cerrar la sesión.
+
+**Paso a RS256 sin cortar sesiones:** 1) desplegar este servicio con las dos variables; 2) definir `JWT_PRIVATE_KEY` en el Login; 3) pasada la vida útil del token (15 min), retirar el secreto HS256 de los dos servicios.
 
 ## Despliegue SQL Server 2022
 Ejecutar `db/05-semilla-cpn.sql` después de los scripts base de `BD_CONTROL_PRENATAL.dbo` para sembrar `CPN_DESENLACE`, términos iniciales y el rol de mínimo privilegio `rl_cpn_app`.

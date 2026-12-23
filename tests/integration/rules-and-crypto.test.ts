@@ -79,8 +79,8 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
     const jsonRes = await request(app).get('/docs/openapi.json');
     expect(jsonRes.status).toBe(200);
     expect(jsonRes.body.openapi).toBe('3.1.0');
-    expect(jsonRes.body.paths['/backend/dev/v1/sync/push-batch']).toBeDefined();
-    expect(jsonRes.body.paths['/backend/dev/v1/rules/get-bundle']).toBeDefined();
+    expect(jsonRes.body.paths['/cpn/dev/v1/sync/push-batch']).toBeDefined();
+    expect(jsonRes.body.paths['/cpn/dev/v1/rules/get-bundle']).toBeDefined();
 
     const uiRes = await request(app).get('/docs/');
     expect(uiRes.status).toBe(200);
@@ -88,11 +88,11 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
   });
 
   it('returns public OpenPGP keys when X-API-Key is valid and rejects missing key', async () => {
-    const unauth = await request(app).get('/backend/dev/v1/crypto/get-public-keys');
+    const unauth = await request(app).get('/cpn/dev/v1/crypto/get-public-keys');
     expect(unauth.status).toBe(401);
 
     const ok = await request(app)
-      .get('/backend/dev/v1/crypto/get-public-keys')
+      .get('/cpn/dev/v1/crypto/get-public-keys')
       .set('x-api-key', TEST_API_KEY);
     expect(ok.status).toBe(200);
     expect(ok.body.data.keys).toHaveLength(1);
@@ -102,7 +102,7 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
 
   it('returns active CPN rules metadata and verifiable rules bundle with real SHA-256', async () => {
     const metaRes = await request(app)
-      .get('/backend/dev/v1/rules/get-active-version?app=CPN')
+      .get('/cpn/dev/v1/rules/get-active-version?app=CPN')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${validJwt}`);
 
@@ -112,7 +112,7 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
     expect(sha256Hex).toMatch(/^[a-f0-9]{64}$/);
 
     const bundleRes = await request(app)
-      .get(`/backend/dev/v1/rules/get-bundle?app=CPN&version=${encodeURIComponent(rulesVersion)}`)
+      .get(`/cpn/dev/v1/rules/get-bundle?app=CPN&version=${encodeURIComponent(rulesVersion)}`)
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${validJwt}`);
 
@@ -125,7 +125,7 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
 
   it('serves /cpn/rule-sets/current and the package by ruleSetId over HTTP', async () => {
     const current = await request(app)
-      .get('/backend/dev/v1/cpn/rule-sets/current?siteId=*')
+      .get('/cpn/dev/v1/cpn/rule-sets/current?siteId=*')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${validJwt}`);
     expect(current.status).toBe(200);
@@ -133,7 +133,7 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
     const { ruleSetId } = current.body.data;
 
     const pkg = await request(app)
-      .get(`/backend/dev/v1/cpn/rule-sets/${ruleSetId}?siteId=*`)
+      .get(`/cpn/dev/v1/cpn/rule-sets/${ruleSetId}?siteId=*`)
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${validJwt}`);
     expect(pkg.status).toBe(200);
@@ -141,7 +141,7 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
     expect(pkg.body.data.payload.version).toBe('CPN-base-1.2.0');
 
     const noSite = await request(app)
-      .get('/backend/dev/v1/cpn/rule-sets/current')
+      .get('/cpn/dev/v1/cpn/rule-sets/current')
       .set('x-api-key', TEST_API_KEY)
       .set('authorization', `Bearer ${validJwt}`);
     expect(noSite.status).toBe(400);
@@ -149,7 +149,7 @@ describe('Back_FVL_CPN core, crypto, and rules endpoints', () => {
 
   it('rejects requests to /rules without valid Bearer JWT', async () => {
     const res = await request(app)
-      .get('/backend/dev/v1/rules/get-active-version?app=CPN')
+      .get('/cpn/dev/v1/rules/get-active-version?app=CPN')
       .set('x-api-key', TEST_API_KEY);
     expect(res.status).toBe(401);
   });
